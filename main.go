@@ -3619,3 +3619,12 @@ func main() {
 		log.Fatal(err)
 	}
 }
+func raiseNofileLimit() {
+	var rLimit syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_NOFILE, &rLimit); err == nil {
+		rLimit.Cur = rLimit.Max
+		if err := syscall.Setrlimit(syscall.RLIMIT_NOFILE, &rLimit); err != nil {
+			log.Printf("[api] WARNING: failed to raise nofile limit: %v", err)
+		}
+	}
+}
