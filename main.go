@@ -2245,6 +2245,34 @@ func processCardFull(cc, mes, ano, cvv, siteURL string, prodOverride *ProductRes
 	if submitResult == nil {
 		return CheckResult{false, extractCleanResponse(submitText), gateway, totalPrice, currency}
 	}
+	// ✅ استخراج السعر النهائي (مع الضرائب والشحن) من sellerProposal
+if sp := navMap(submitResult, "sellerProposal"); sp != nil {
+	if tap := navMap(sp, "totalAmountToPay", "value"); tap != nil {
+		if a := fmt.Sprintf("%v", tap["amount"]); a != "" && a != "<nil>" && a != "0" && a != "0.00" {
+			totalPrice = a
+		}
+	} else if rt := navMap(sp, "runningTotal", "value"); rt != nil {
+		rtAmt, _ := strconv.ParseFloat(fmt.Sprintf("%v", rt["amount"]), 64)
+		taxAmt := 0.0
+		if ta := navMap(sp, "tax", "totalTaxAmount", "value"); ta != nil {
+			taxAmt, _ = strconv.ParseFloat(fmt.Sprintf("%v", ta["amount"]), 64)
+		}
+		shipAmt := 0.0
+		if dlLines := navSlice(sp, "delivery", "deliveryLines"); len(dlLines) > 0 {
+			if dlm := navMap(dlLines[0]); dlm != nil {
+				if avail := navSlice(dlm, "availableDeliveryStrategies"); len(avail) > 0 {
+					if stm := navMap(avail[0], "amount", "value"); stm != nil {
+						shipAmt, _ = strconv.ParseFloat(fmt.Sprintf("%v", stm["amount"]), 64)
+					}
+				}
+			}
+		}
+		if rtAmt > 0 {
+			totalPrice = fmt.Sprintf("%.2f", rtAmt+taxAmt+shipAmt)
+		}
+	}
+}
+
 
 	typeName := fmt.Sprintf("%v", submitResult["__typename"])
 
@@ -2404,6 +2432,14 @@ func processCardFull(cc, mes, ano, cvv, siteURL string, prodOverride *ProductRes
 		return CheckResult{false, extractCleanResponse(reason), gateway, totalPrice, currency}
 
 	case "SubmitRejected":
+		// ✅ تحديث السعر من sellerProposal في حالة الرفض
+if sp := navMap(submitResult, "sellerProposal"); sp != nil {
+	if tap := navMap(sp, "totalAmountToPay", "value"); tap != nil {
+		if a := fmt.Sprintf("%v", tap["amount"]); a != "" && a != "<nil>" && a != "0" {
+			totalPrice = a
+		}
+	}
+}
 		errs := navSlice(submitResult, "errors")
 		firstCode := ""
 		firstMsg := ""
