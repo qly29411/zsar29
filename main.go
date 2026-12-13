@@ -3297,16 +3297,17 @@ func buildResult(ccRaw string, res CheckResult, elapsed string, site string) map
 	isCharged := "False"
 	isApproved := "False"
 	if res.Response == "ORDER_PLACED" {
-		isCharged = "True"
-	} else if res.Success {
-		isApproved = "True"
-	}
-	if approvedResponses[res.Response] {
-		isApproved = "True"
-	}
-	
-	// عرض الرد كما هو 100%
-	displayResponse := res.Response
+	isCharged = "True"
+} else if res.Success {
+	isApproved = "True"
+}
+approvedResponses := map[string]bool{"ORDER_PLACED": true, "SUCCESS": true}
+if approvedResponses[res.Response] {
+	isApproved = "True"
+}
+
+// عرض الرد كما هو %100
+displayResponse := res.Response
 
 	return map[string]string{
 		"Response": displayResponse,
